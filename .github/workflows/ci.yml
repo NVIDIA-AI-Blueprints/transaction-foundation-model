@@ -367,6 +367,13 @@ jobs:
           "$PIN_PY" -m pip install -q "pyarrow>=14,<20"
           "$PIN_PY" -c "import numpy, pyarrow; print('numpy', numpy.__version__, 'pyarrow', pyarrow.__version__)"
 
+          # Backport NVIDIA-NeMo/Automodel d7ada67a3 (#4544): lora_db_kernel has no S argument and newer Triton
+          # rejects it in the autotune key ("key contains names that are not kernel arguments: S").
+          LORA_KERNEL="$("$PIN_PY" -c 'import importlib.util as u; print(u.find_spec("nemo_automodel").submodule_search_locations[0])')/components/_peft/lora_kernel.py"
+          sed -i 's/key=\["S", "M", "K"\]/key=["M", "K"]/' "$LORA_KERNEL"
+          grep -n 'key=\["M", "K"\]' "$LORA_KERNEL"
+          "$PIN_PY" -c "import triton; print('triton', triton.__version__)"
+
           cat >/tmp/tfm-cuda-ldpath.sh <<'LDPATH'
           _site="$(python -c 'import site; print(site.getsitepackages()[0])' 2>/dev/null)" || _site=""
           export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
